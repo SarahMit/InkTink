@@ -3100,27 +3100,39 @@ function ideaEsc(s) {
 function ideaGenId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function ideaStage() { return document.getElementById('idea-stage'); }
 
-let ideaSection = 'find'; // 'find' | 'flow'
-
 function renderIdeas() {
   const page = document.getElementById('page-ideas');
   if (!page) return;
   flowClearTimer();
+  ideaSetFocus(null);
   page.innerHTML =
     '<div class="page-header"><h1>' + t('nav.ideas') + '</h1></div>' +
-    '<div class="idea-section-tabs">' +
-      '<button class="idea-section-tab' + (ideaSection === 'find' ? ' on' : '') + '" data-sec="find">' + t('ideas.section.find') + '</button>' +
-      '<button class="idea-section-tab' + (ideaSection === 'flow' ? ' on' : '') + '" data-sec="flow">' + t('ideas.section.flow') + '</button>' +
-    '</div>' +
-    '<div id="idea-section-body"></div>';
-  page.querySelectorAll('.idea-section-tab').forEach(btn => {
-    btn.addEventListener('click', () => { ideaSection = btn.dataset.sec; renderIdeas(); });
-  });
-  if (ideaSection === 'flow') renderFlow(); else renderIdeasFind();
+    '<section class="idea-block" data-block="find">' +
+      '<h2 class="idea-block-title">' + t('ideas.section.find') + '</h2>' +
+      '<div id="idea-find-body"></div>' +
+    '</section>' +
+    '<div class="idea-divider" role="separator"></div>' +
+    '<section class="idea-block" data-block="flow">' +
+      '<h2 class="idea-block-title">' + t('ideas.section.flow') + '</h2>' +
+      '<div id="idea-flow-body"></div>' +
+    '</section>';
+  renderIdeasFind();
+  renderFlow();
+}
+
+// Opening a card makes its content take over the whole Spark page: the other
+// block, the divider and the block heading are hidden (CSS, via these classes).
+// The cards' own back buttons return to the overview through ideaHome/flowHome.
+function ideaSetFocus(block) {
+  const page = document.getElementById('page-ideas');
+  if (!page) return;
+  page.classList.toggle('idea-focus-find', block === 'find');
+  page.classList.toggle('idea-focus-flow', block === 'flow');
+  if (block) page.scrollTop = 0;
 }
 
 function renderIdeasFind() {
-  const body = document.getElementById('idea-section-body');
+  const body = document.getElementById('idea-find-body');
   if (!body) return;
   body.innerHTML =
     '<div class="idea-intro">' + t('ideas.tagline') + '</div>' +
@@ -3129,6 +3141,7 @@ function renderIdeasFind() {
 }
 
 function ideaHome() {
+  ideaSetFocus(null);
   const meta = IDEA_WORKSHOP_META[currentLang] || IDEA_WORKSHOP_META.en;
   const stage = ideaStage();
   if (!stage) return;
@@ -3145,6 +3158,7 @@ function ideaHome() {
       '<span class="idea-pick-txt"><span class="idea-pick-t">' + m.title + '</span>' +
       '<span class="idea-pick-s">' + m.sub + '</span></span>';
     b.addEventListener('click', () => {
+      ideaSetFocus('find');
       if (key === 'ideapool') ideaPoolStageRender();
       else if (key === 'generator') ideaGeneratorStageRender();
       else if (key === 'brainstorming') ideaBrainstormingStageRender();
@@ -3977,7 +3991,7 @@ function flowStageEl() { return document.getElementById('flow-stage'); }
 
 function renderFlow() {
   flowClearTimer();
-  const body = document.getElementById('idea-section-body');
+  const body = document.getElementById('idea-flow-body');
   if (!body) return;
   body.innerHTML =
     '<div class="idea-intro">' + t('flow.tagline') + '</div>' +
@@ -3986,6 +4000,7 @@ function renderFlow() {
 }
 
 function flowHome() {
+  ideaSetFocus(null);
   flowClearTimer();
   const stage = flowStageEl();
   if (!stage) return;
@@ -4001,7 +4016,7 @@ function flowHome() {
     const b = document.createElement('button');
     b.className = 'idea-pick';
     b.innerHTML = '<span class="idea-pick-txt"><span class="idea-pick-t">' + ideaEsc(o.title) + '</span><span class="idea-pick-s">' + ideaEsc(o.sub) + '</span></span>';
-    b.addEventListener('click', o.go);
+    b.addEventListener('click', () => { ideaSetFocus('flow'); o.go(); });
     grid.appendChild(b);
   });
 }
@@ -6098,9 +6113,15 @@ const ED_WIDTH_FULL = 1200; // slider maximum = no width limit
 
 uiPrefs = {
   accent: '', editorFont: 'georgia', editorSize: 17, editorLine: 1.8, editorWidth: 760,
-  typewriter: true, dimParas: false, navOrder: null, navHidden: [], startPage: 'home', lastScene: null,
+  typewriter: true, dimParas: false, navOrder: null, navHidden: ['theme'], startPage: 'home', lastScene: null,
   ...uiPrefs,
 };
+// Theme is hidden by default; devices with saved prefs get it hidden once (re-enable in ⚙).
+if (!uiPrefs.navThemeDefault) {
+  uiPrefs.navThemeDefault = true;
+  if (Array.isArray(uiPrefs.navHidden) && !uiPrefs.navHidden.includes('theme')) uiPrefs.navHidden = [...uiPrefs.navHidden, 'theme'];
+  saveUiPrefs();
+}
 
 const clampNum = (v, lo, hi, def) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
 
@@ -6542,7 +6563,7 @@ function renderDeviceSettings(body, c) {
   renderNavList();
   body.querySelector('#set-nav-reset').addEventListener('click', () => {
     uiPrefs.navOrder = null;
-    uiPrefs.navHidden = [];
+    uiPrefs.navHidden = ['theme'];
     save();
     buildSplitPicker();
     renderNavList();
