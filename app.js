@@ -329,7 +329,7 @@ function setCurrentProjectName(name) {
 }
 
 function collectProjectData() {
-  return { beats, characters, moodboard: moodImages, blurb: projectBlurb, cover: bookCover, settings: projectSettings, writing, brainstorm, plotNotes, timeline, inspiration, todos, writingGoal, wordHistory, sprints, selectedStructure, worldbuilding, ideaMap, redThread, storyTheme, ideaWorkshops };
+  return { beats, characters, moodboard: moodImages, blurb: projectBlurb, cover: bookCover, settings: projectSettings, writing, brainstorm, plotNotes, promises, timeline, inspiration, todos, writingGoal, wordHistory, sprints, selectedStructure, worldbuilding, ideaMap, redThread, storyTheme, ideaWorkshops };
 }
 
 function readProjectsStore() {
@@ -1383,6 +1383,10 @@ let bookCover = null;
 // see the SETTINGS section. Saved with the project.
 let projectSettings = projectSettingsDefault();
 let timeline = { columns: [], rows: [] };
+// Promises to the reader (mysteries, romances, quests…), each marked per
+// manuscript chapter: { id, title, type, marks: { [chapterId]: 'setup'|'progress'|'payoff' } }.
+// Shown in Plot Notes (list) and the Timeline's chapter view (grid).
+let promises = [];
 let inspiration = [];
 let todos = [];
 let writingGoal = 0;
@@ -1736,6 +1740,12 @@ const TR = {
     'ideapool.combine.do': 'Merge selected',
     'ideapool.combine.cancel': 'Cancel',
     'ideapool.combined.from': 'Combined from:',
+    'ideapool.collide': '⚡ Collide two',
+    'ideapool.collide.title': 'Pick two random ideas and imagine them in one book',
+    'ideapool.collide.q': 'What if {a} collided with {b}?',
+    'ideapool.collide.keep': 'Keep as new idea',
+    'ideapool.collide.again': '🎲 Roll again',
+    'ideapool.collide.close': 'Dismiss',
     'ideapool.spark': 'Excitement',
     'ideapool.ready': 'Ready to start',
     'ideapool.title.placeholder': 'Idea title',
@@ -1910,7 +1920,26 @@ const TR = {
     'char.chart.add.trait': '+ Trait', 'char.chart.trait.placeholder': 'Trait…',
     'char.chart.remove.trait': 'Remove trait',
     'char.chart.hint': 'Name at least 3 traits to see the chart.',
-    'char.chart.defaults': ['Courage', 'Empathy', 'Humor', 'Logic', 'Strength'],
+    'char.chart.defaults': ['Proactivity', 'Likability', 'Competence'],
+    'char.chart.defaults.hints': ['Do they act, or react?', 'Do readers sympathize with them?', 'Are they good at something?'],
+    'char.add.prompt': '+ Template',
+    'char.add.prompt.title': 'Add ready-made sections with guiding questions',
+    'char.prompt.added': 'Already added',
+    'char.prompt.group.flaws': 'Flaws & limitations',
+    'char.prompt.group.flaws.hint': 'A flaw they could fix (it drives the arc) vs. a limitation they live with.',
+    'char.prompt.group.arc': 'Want, need & arc',
+    'char.prompt.group.arc.hint': 'What they want, what they actually need, and how they change.',
+    'char.prompt.group.secrets': 'Secrets & reveals',
+    'char.prompt.group.secrets.hint': 'What they hide, and when the reader learns it.',
+    'char.prompt.group.mantra': 'Mantra',
+    'char.prompt.group.mantra.hint': 'Words the character lives by.',
+    'char.prompt.flaw.title': 'Flaws', 'char.prompt.flaw.hint': 'Something they could fix, and that drives their arc (pride, cowardice…)',
+    'char.prompt.limit.title': 'Limitations', 'char.prompt.limit.hint': 'Something they live with (an illness, a missing skill…)',
+    'char.prompt.want.title': 'Want', 'char.prompt.want.hint': 'What do they think they want?',
+    'char.prompt.need.title': 'Need', 'char.prompt.need.hint': 'What do they actually need, often without knowing it?',
+    'char.prompt.arc.title': 'Arc', 'char.prompt.arc.hint': 'Where do they start, where do they end, and what changes them?',
+    'char.prompt.secret.title': 'Secrets & reveals', 'char.prompt.secret.hint': 'What they hide → when the reader learns it',
+    'char.prompt.mantra.title': 'Mantra', 'char.prompt.mantra.hint': 'A line they live by',
     'wb.all': 'All', 'wb.add.entry': '+ Entry', 'wb.add.category': '+ Category',
     'wb.empty': 'No entries yet.\nClick "+ Entry" to start.',
     'wb.cat.placeholder': 'New category…', 'wb.entry.title.placeholder': 'Title…', 'wb.entry.text.placeholder': 'Description, notes, details…',
@@ -1962,6 +1991,35 @@ const TR = {
     'timeline.change.color': 'Change color', 'timeline.new.row': 'New thread',
     'timeline.link.scene': 'Link scene',
     'timeline.hint': 'Add chapter columns with + top right\nand story threads (rows) with + bottom left.\nThen click a cell to place a card.',
+    'timeline.view.strands': 'Threads', 'timeline.view.chapters': 'Chapters & promises',
+    'timeline.ch.empty': 'This view shows the chapters of your Manuscript. Add a chapter there first.',
+    'timeline.ch.legend': '◆ Setup · ● Progress · ★ Payoff. Click a cell to cycle through them. Shaded cells: the promise has been quiet for {n} or more chapters.',
+    'timeline.ch.open': 'Open chapter',
+    'timeline.ch.pov.set': 'Click to set the POV for this chapter',
+    'timeline.ch.pov.fromScenes': 'Taken from the scenes\' POV. Click to set one for the whole chapter.',
+    'timeline.ch.pov.pick': 'Who tells this chapter?',
+    'timeline.ch.cell.empty': 'Click to mark this chapter',
+    'promise.tab.board': 'Notes', 'promise.tab.list': 'Promises',
+    'promise.intro': 'Every mystery, romance or quest you open is a promise to the reader. Note where each one is set up, where it moves forward and where it pays off, so no thread is left dangling.',
+    'promise.add': '+ Promise',
+    'promise.to.timeline': 'Show in timeline',
+    'promise.no.chapters': 'Promises are placed in the chapters of your Manuscript. Add a chapter there to start.',
+    'promise.empty': 'No promises yet. What does your opening make the reader want to find out?',
+    'promise.title.placeholder': 'What will the reader want to see resolved?',
+    'promise.untitled': 'Untitled promise',
+    'promise.type.label': 'Type',
+    'promise.type.mystery': 'Mystery', 'promise.type.romance': 'Romance', 'promise.type.quest': 'Quest',
+    'promise.type.conflict': 'Conflict', 'promise.type.change': 'Character change', 'promise.type.other': 'Other',
+    'promise.kind.setup': 'Setup', 'promise.kind.progress': 'Progress', 'promise.kind.payoff': 'Payoff',
+    'promise.add.chapter': '+ Chapter',
+    'promise.remove.chapter': 'Remove',
+    'promise.chapter.label': 'Ch. {n}',
+    'promise.delete': 'Delete promise',
+    'promise.delete.confirm': 'Delete this promise?',
+    'promise.status.unplaced': 'Not placed in a chapter yet',
+    'promise.status.open': 'Open',
+    'promise.status.paid': 'Paid off',
+    'promise.quiet': 'Quiet for {n} chapters ({from}–{to})',
     'theme.h1': 'Theme', 'theme.statement.title': 'Theme Statement',
     'theme.statement.placeholder': 'This story is about…',
     'theme.statement.hint': 'Formulate the core theme of your story in one sentence. Everything else builds on this.',
@@ -2240,6 +2298,12 @@ const TR = {
     'ideapool.combine.do': 'Auswahl zusammenführen',
     'ideapool.combine.cancel': 'Abbrechen',
     'ideapool.combined.from': 'Kombiniert aus:',
+    'ideapool.collide': '⚡ Zwei kreuzen',
+    'ideapool.collide.title': 'Zwei zufällige Ideen ziehen und sie dir in einem Buch vorstellen',
+    'ideapool.collide.q': 'Was wäre, wenn {a} auf {b} trifft?',
+    'ideapool.collide.keep': 'Als neue Idee behalten',
+    'ideapool.collide.again': '🎲 Nochmal würfeln',
+    'ideapool.collide.close': 'Verwerfen',
     'ideapool.spark': 'Lust darauf',
     'ideapool.ready': 'Startklar',
     'ideapool.title.placeholder': 'Titel der Idee',
@@ -2411,7 +2475,26 @@ const TR = {
     'char.chart.add.trait': '+ Eigenschaft', 'char.chart.trait.placeholder': 'Eigenschaft…',
     'char.chart.remove.trait': 'Eigenschaft entfernen',
     'char.chart.hint': 'Benenne mindestens 3 Eigenschaften, um das Diagramm zu sehen.',
-    'char.chart.defaults': ['Mut', 'Empathie', 'Humor', 'Verstand', 'Stärke'],
+    'char.chart.defaults': ['Proaktivität', 'Sympathie', 'Kompetenz'],
+    'char.chart.defaults.hints': ['Handeln sie selbst, oder reagieren sie nur?', 'Fühlen die Leser mit ihnen mit?', 'Sind sie in etwas richtig gut?'],
+    'char.add.prompt': '+ Vorlage',
+    'char.add.prompt.title': 'Fertige Abschnitte mit Leitfragen hinzufügen',
+    'char.prompt.added': 'Schon vorhanden',
+    'char.prompt.group.flaws': 'Schwächen & Grenzen',
+    'char.prompt.group.flaws.hint': 'Eine Schwäche, die sie überwinden könnten (sie treibt die Entwicklung), vs. eine Grenze, mit der sie leben.',
+    'char.prompt.group.arc': 'Wunsch, Bedürfnis & Entwicklung',
+    'char.prompt.group.arc.hint': 'Was sie wollen, was sie wirklich brauchen und wie sie sich verändern.',
+    'char.prompt.group.secrets': 'Geheimnisse & Enthüllungen',
+    'char.prompt.group.secrets.hint': 'Was sie verbergen und wann die Leser es erfahren.',
+    'char.prompt.group.mantra': 'Mantra',
+    'char.prompt.group.mantra.hint': 'Worte, nach denen die Figur lebt.',
+    'char.prompt.flaw.title': 'Schwächen', 'char.prompt.flaw.hint': 'Etwas, das sie ändern könnten und das ihre Entwicklung antreibt (Stolz, Feigheit …)',
+    'char.prompt.limit.title': 'Grenzen', 'char.prompt.limit.hint': 'Etwas, mit dem sie leben (eine Krankheit, eine fehlende Fähigkeit …)',
+    'char.prompt.want.title': 'Wunsch', 'char.prompt.want.hint': 'Was glauben sie zu wollen?',
+    'char.prompt.need.title': 'Bedürfnis', 'char.prompt.need.hint': 'Was brauchen sie wirklich, oft ohne es zu wissen?',
+    'char.prompt.arc.title': 'Entwicklung', 'char.prompt.arc.hint': 'Wo starten sie, wo enden sie, und was verändert sie?',
+    'char.prompt.secret.title': 'Geheimnisse & Enthüllungen', 'char.prompt.secret.hint': 'Was sie verbergen → wann die Leser es erfahren',
+    'char.prompt.mantra.title': 'Mantra', 'char.prompt.mantra.hint': 'Ein Satz, nach dem sie leben',
     'wb.all': 'Alle', 'wb.add.entry': '+ Eintrag', 'wb.add.category': '+ Kategorie',
     'wb.empty': 'Noch keine Einträge.\nKlicke auf "+ Eintrag" um zu starten.',
     'wb.cat.placeholder': 'Neue Kategorie…', 'wb.entry.title.placeholder': 'Titel…', 'wb.entry.text.placeholder': 'Beschreibung, Notizen, Details…',
@@ -2463,6 +2546,35 @@ const TR = {
     'timeline.change.color': 'Farbe wechseln', 'timeline.new.row': 'Neuer Strang',
     'timeline.link.scene': 'Szene verknüpfen',
     'timeline.hint': 'Lege mit + oben rechts Kapitel-Spalten an\nund mit + unten links Story-Stränge (Zeilen).\nDann klicke in eine Zelle, um eine Karte zu setzen.',
+    'timeline.view.strands': 'Stränge', 'timeline.view.chapters': 'Kapitel & Versprechen',
+    'timeline.ch.empty': 'Diese Ansicht zeigt die Kapitel deines Manuskripts. Lege dort zuerst ein Kapitel an.',
+    'timeline.ch.legend': '◆ Aufbau · ● Fortschritt · ★ Auflösung. Klicke in eine Zelle, um durchzuschalten. Schattierte Zellen: Das Versprechen ist seit {n} oder mehr Kapiteln still.',
+    'timeline.ch.open': 'Kapitel öffnen',
+    'timeline.ch.pov.set': 'Klicken, um die Perspektive für dieses Kapitel festzulegen',
+    'timeline.ch.pov.fromScenes': 'Aus der Perspektive der Szenen übernommen. Klicken, um eine für das ganze Kapitel festzulegen.',
+    'timeline.ch.pov.pick': 'Wer erzählt dieses Kapitel?',
+    'timeline.ch.cell.empty': 'Klicken, um dieses Kapitel zu markieren',
+    'promise.tab.board': 'Notizen', 'promise.tab.list': 'Versprechen',
+    'promise.intro': 'Jedes Rätsel, jede Romanze, jede Queste, die du eröffnest, ist ein Versprechen an die Leser. Halte fest, wo es aufgebaut wird, wo es vorankommt und wo es eingelöst wird, damit kein Faden lose bleibt.',
+    'promise.add': '+ Versprechen',
+    'promise.to.timeline': 'Im Zeitstrahl zeigen',
+    'promise.no.chapters': 'Versprechen werden den Kapiteln deines Manuskripts zugeordnet. Lege dort ein Kapitel an, um zu beginnen.',
+    'promise.empty': 'Noch keine Versprechen. Was will man nach deinem Anfang unbedingt herausfinden?',
+    'promise.title.placeholder': 'Was wollen die Leser aufgelöst sehen?',
+    'promise.untitled': 'Unbenanntes Versprechen',
+    'promise.type.label': 'Art',
+    'promise.type.mystery': 'Rätsel', 'promise.type.romance': 'Romanze', 'promise.type.quest': 'Queste',
+    'promise.type.conflict': 'Konflikt', 'promise.type.change': 'Charakterwandel', 'promise.type.other': 'Sonstiges',
+    'promise.kind.setup': 'Aufbau', 'promise.kind.progress': 'Fortschritt', 'promise.kind.payoff': 'Auflösung',
+    'promise.add.chapter': '+ Kapitel',
+    'promise.remove.chapter': 'Entfernen',
+    'promise.chapter.label': 'Kap. {n}',
+    'promise.delete': 'Versprechen löschen',
+    'promise.delete.confirm': 'Dieses Versprechen löschen?',
+    'promise.status.unplaced': 'Noch keinem Kapitel zugeordnet',
+    'promise.status.open': 'Offen',
+    'promise.status.paid': 'Eingelöst',
+    'promise.quiet': '{n} Kapitel lang still ({from}–{to})',
     'theme.h1': 'Theme', 'theme.statement.title': 'Thema-Satz',
     'theme.statement.placeholder': 'Diese Geschichte handelt von…',
     'theme.statement.hint': 'Formuliere das Kernthema deiner Geschichte in einem Satz. Alles andere baut darauf auf.',
@@ -4698,6 +4810,10 @@ function renderPageHooks(page) {
   if (page === 'ideas') renderIdeas();
   if (page === 'theme') renderTheme();
   if (page === 'plot') renderPlotNotes();
+  // Guarded: the split pane may show these pages before init() has loaded data
+  // (and before their render code has been evaluated).
+  if (page === 'timeline' && projectReady) renderTimeline(); // chapter view follows the manuscript
+  if (page === 'characters' && projectReady) renderCharacters(); // picks up UI-language changes
   if (page === 'brainstorm') requestAnimationFrame(() => { bsCanvas.querySelectorAll('.bs-note-text').forEach(autoResize); expandCanvas(); });
   // Section textareas render at height 0 while the page is hidden (scrollHeight
   // is 0 off-screen); recompute once it's visible.
@@ -5070,12 +5186,37 @@ function ideaPoolPick() {
   let chosen = pool[0];
   for (const i of pool) { r -= (i.spark || 0) + 1; if (r <= 0) { chosen = i; break; } }
   ideaPoolSuggestId = chosen.id;
+  ideaPoolCollidePair = null;
   renderIdeaPool();
 }
 
 function ideaPoolCombineSelected() {
   const picked = ideaPool.ideas.filter(i => ideaPoolSelected.has(i.id));
   if (picked.length < 2) return;
+  ideaPoolMerge(picked);
+}
+
+// "Collide two": a random pair of ideas, shown as a what-if before it is kept.
+// Avoids repeating the previous pair when there is any other choice.
+let ideaPoolCollidePair = null; // [idA, idB] while the collision banner is shown
+function ideaPoolCollide() {
+  const pool = ideaPool.ideas;
+  if (pool.length < 2) return;
+  const prev = ideaPoolCollidePair ? ideaPoolCollidePair.slice().sort().join('|') : '';
+  let pair;
+  for (let tries = 0; tries < 12; tries++) {
+    const a = Math.floor(Math.random() * pool.length);
+    let b = Math.floor(Math.random() * (pool.length - 1));
+    if (b >= a) b++;
+    pair = [pool[a].id, pool[b].id];
+    if (pool.length === 2 || pair.slice().sort().join('|') !== prev) break;
+  }
+  ideaPoolCollidePair = pair;
+  ideaPoolSuggestId = null;
+  renderIdeaPool();
+}
+
+function ideaPoolMerge(picked) {
   const sources = picked.map(i => i.title);
   const note = picked.map(i => i.note).filter(Boolean).join('\n\n');
   ideaPool.ideas.push({
@@ -5367,6 +5508,36 @@ function renderIdeaPool(container) {
     }
   }
 
+  // ── Collision (from "collide two") ──
+  if (ideaPoolCollidePair) {
+    const pair = ideaPoolCollidePair.map(id => ideaPool.ideas.find(i => i.id === id));
+    if (pair.every(Boolean)) {
+      const box = document.createElement('div');
+      box.className = 'ip-suggest ip-collide';
+      const txt = document.createElement('span');
+      const name = i => '<strong>' + ideaEsc(i.title || t('writing.untitled')) + '</strong>';
+      txt.innerHTML = ideaEsc(t('ideapool.collide.q')).replace(/\{([ab])\}/g, (_, k) => name(pair[k === 'a' ? 0 : 1]));
+      const keep = document.createElement('button');
+      keep.className = 'btn-primary';
+      keep.textContent = t('ideapool.collide.keep');
+      keep.addEventListener('click', () => { ideaPoolCollidePair = null; ideaPoolMerge(pair); });
+      const again = document.createElement('button');
+      again.className = 'btn-secondary';
+      again.textContent = t('ideapool.collide.again');
+      again.addEventListener('click', ideaPoolCollide);
+      const close = document.createElement('button');
+      close.className = 'ip-collide-close';
+      close.innerHTML = '&times;';
+      close.title = t('ideapool.collide.close');
+      close.setAttribute('aria-label', t('ideapool.collide.close'));
+      close.addEventListener('click', () => { ideaPoolCollidePair = null; renderIdeaPool(); });
+      box.append(txt, keep, again, close);
+      page.appendChild(box);
+    } else {
+      ideaPoolCollidePair = null;
+    }
+  }
+
   // ── Toolbar (sort / decide / combine) ──
   const toolbar = document.createElement('div');
   toolbar.className = 'ip-toolbar';
@@ -5397,6 +5568,13 @@ function renderIdeaPool(container) {
     pickBtn.textContent = t('ideapool.pick');
     pickBtn.addEventListener('click', ideaPoolPick);
     toolbar.appendChild(pickBtn);
+
+    const collideBtn = document.createElement('button');
+    collideBtn.className = 'ip-tool-btn';
+    collideBtn.textContent = t('ideapool.collide');
+    collideBtn.title = t('ideapool.collide.title');
+    collideBtn.addEventListener('click', ideaPoolCollide);
+    toolbar.appendChild(collideBtn);
 
     const combineBtn = document.createElement('button');
     combineBtn.className = 'ip-tool-btn' + (ideaPoolCombine ? ' on' : '');
@@ -7229,8 +7407,76 @@ function normalizeCharSections(char, legacyField = 'description') {
       s.type = 'text';
       if (typeof s.content !== 'string') s.content = '';
     }
+    // Optional: which template question the section came from (see CHAR_PROMPT_GROUPS).
+    if (s.prompt !== undefined && !CHAR_PROMPT_KEYS.includes(s.prompt)) delete s.prompt;
   });
 }
+
+// Guiding-question templates for character cards. Each group adds one or more
+// sections; `prompt` stays on the section so its placeholder and tooltip keep
+// showing the question in the current UI language.
+const CHAR_PROMPT_GROUPS = [
+  { key: 'flaws',   sections: [{ prompt: 'flaw', type: 'list' }, { prompt: 'limit', type: 'list' }] },
+  { key: 'arc',     sections: [{ prompt: 'want', type: 'text' }, { prompt: 'need', type: 'text' }, { prompt: 'arc', type: 'text' }] },
+  { key: 'secrets', sections: [{ prompt: 'secret', type: 'list' }] },
+  { key: 'mantra',  sections: [{ prompt: 'mantra', type: 'list' }] },
+];
+const CHAR_PROMPT_KEYS = CHAR_PROMPT_GROUPS.flatMap(g => g.sections.map(s => s.prompt));
+
+function charPromptHint(section) {
+  return section && section.prompt ? t('char.prompt.' + section.prompt + '.hint') : '';
+}
+
+// Tooltip for a chart trait whose name is one of the default traits (in any UI
+// language), so "Kompetenz" explains itself even after switching to English.
+function charTraitHint(label) {
+  const l = (label || '').trim().toLowerCase();
+  if (!l) return '';
+  for (const lang of Object.keys(TR)) {
+    const defaults = TR[lang]['char.chart.defaults'];
+    const idx = Array.isArray(defaults) ? defaults.findIndex(d => d.toLowerCase() === l) : -1;
+    if (idx >= 0) {
+      const hints = t('char.chart.defaults.hints');
+      return Array.isArray(hints) ? hints[idx] || '' : '';
+    }
+  }
+  return '';
+}
+
+// Small dropdown menu anchored under a button. items: [{ label, hint, disabled, onPick }].
+function openMiniMenu(anchor, items) {
+  closeMiniMenu();
+  const menu = document.createElement('div');
+  menu.className = 'mini-menu';
+  menu.setAttribute('role', 'menu');
+  items.forEach(it => {
+    const b = document.createElement('button');
+    b.className = 'mini-menu-item';
+    b.setAttribute('role', 'menuitem');
+    b.disabled = !!it.disabled;
+    b.innerHTML = `<span class="mini-menu-label">${ideaEsc(it.label)}</span>${it.hint ? `<span class="mini-menu-hint">${ideaEsc(it.hint)}</span>` : ''}`;
+    b.addEventListener('click', () => { closeMiniMenu(); it.onPick(); });
+    menu.appendChild(b);
+  });
+  document.body.appendChild(menu);
+  const r = anchor.getBoundingClientRect();
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  menu.style.top = top + 'px';
+  menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', miniMenuOutside), 0);
+  document.addEventListener('keydown', miniMenuKey);
+  const first = menu.querySelector('.mini-menu-item:not(:disabled)');
+  if (first) first.focus();
+}
+function closeMiniMenu() {
+  document.querySelectorAll('.mini-menu').forEach(m => m.remove());
+  document.removeEventListener('mousedown', miniMenuOutside);
+  document.removeEventListener('keydown', miniMenuKey);
+}
+function miniMenuOutside(e) { if (!e.target.closest('.mini-menu')) closeMiniMenu(); }
+function miniMenuKey(e) { if (e.key === 'Escape') closeMiniMenu(); }
 
 // Link rows currently in edit mode (label/url inputs open). Lives outside the
 // render function so the state survives re-renders; keyed on the item object,
@@ -7260,7 +7506,8 @@ function charTraitChartSvg(items) {
   const labels = traits.map((tr, i) => {
     const [x, y] = pt(i, R + 12);
     const anchor = Math.abs(x - cx) < 6 ? 'middle' : (x > cx ? 'start' : 'end');
-    return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="${anchor}">${ideaEsc(tr.label.trim())}</text>`;
+    const hint = charTraitHint(tr.label);
+    return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="${anchor}">${hint ? `<title>${ideaEsc(hint)}</title>` : ''}${ideaEsc(tr.label.trim())}</text>`;
   }).join('');
   return `<svg viewBox="0 0 260 206" class="char-chart-radar" aria-hidden="true">
     <g class="chart-grid">${[0.25, 0.5, 0.75, 1].map(f => `<polygon points="${poly(f)}"/>`).join('')}${spokes}</g>
@@ -7298,8 +7545,10 @@ function renderCharSections(char, container, focus) {
     const titleInput = document.createElement('input');
     titleInput.className = 'char-section-title';
     titleInput.type = 'text';
-    titleInput.placeholder = t('char.section.title.placeholder');
+    titleInput.placeholder = section.prompt ? t('char.prompt.' + section.prompt + '.title') : t('char.section.title.placeholder');
     titleInput.value = section.title;
+    const promptHint = charPromptHint(section);
+    if (promptHint) titleInput.title = promptHint;
     titleInput.addEventListener('input', () => { section.title = titleInput.value; saveProjectDebounced(); });
     head.appendChild(titleInput);
 
@@ -7332,7 +7581,7 @@ function renderCharSections(char, container, focus) {
         input.className = 'char-list-input';
         input.rows = 1;
         input.dataset.ii = ii;
-        input.placeholder = t('char.list.item.placeholder');
+        input.placeholder = (ii === 0 && promptHint) || t('char.list.item.placeholder');
         input.value = item;
         input.addEventListener('input', () => { section.items[ii] = input.value; autoResize(input); saveProjectDebounced(); });
         input.addEventListener('keydown', e => {
@@ -7465,12 +7714,17 @@ function renderCharSections(char, container, focus) {
       section.items.forEach((tr, ti) => {
         const row = document.createElement('div');
         row.className = 'char-trait-row';
+        const setHint = () => {
+          const hint = charTraitHint(tr.label);
+          if (hint) row.title = hint; else row.removeAttribute('title');
+        };
+        setHint();
         const name = document.createElement('input');
         name.type = 'text';
         name.className = 'char-trait-name';
         name.placeholder = t('char.chart.trait.placeholder');
         name.value = tr.label;
-        name.addEventListener('input', () => { tr.label = name.value; updateSvg(); saveProjectDebounced(); });
+        name.addEventListener('input', () => { tr.label = name.value; setHint(); updateSvg(); saveProjectDebounced(); });
         const range = document.createElement('input');
         range.type = 'range';
         range.min = '0';
@@ -7519,7 +7773,7 @@ function renderCharSections(char, container, focus) {
     } else {
       const ta = document.createElement('textarea');
       ta.className = 'char-section-text';
-      ta.placeholder = t('char.section.text.placeholder');
+      ta.placeholder = promptHint || t('char.section.text.placeholder');
       ta.value = section.content;
       ta.addEventListener('input', () => { section.content = ta.value; autoResize(ta); saveProjectDebounced(); });
       secEl.appendChild(ta);
@@ -7639,6 +7893,7 @@ function renderCharacters() {
           <button class="char-add-list">${t('char.add.list')}</button>
           <button class="char-add-links">${t('char.add.links')}</button>
           <button class="char-add-chart">${t('char.add.chart')}</button>
+          <button class="char-add-prompt" title="${t('char.add.prompt.title')}">${t('char.add.prompt')} &#9662;</button>
         </div>
         <button class="char-delete">${t('char.delete')}</button>
       </div>
@@ -7787,6 +8042,30 @@ function renderCharacters() {
       char.sections.push({ id: Date.now() + Math.random(), type: 'chart', title: '', items });
       saveProject();
       renderCharSections(char, sectionsEl);
+    });
+
+    card.querySelector('.char-add-prompt').addEventListener('click', e => {
+      const has = new Set(char.sections.map(s => s.prompt).filter(Boolean));
+      openMiniMenu(e.currentTarget, CHAR_PROMPT_GROUPS.map(g => {
+        const added = g.sections.every(s => has.has(s.prompt));
+        return {
+          label: t('char.prompt.group.' + g.key) + (added ? ' ✓' : ''),
+          hint: added ? t('char.prompt.added') : t('char.prompt.group.' + g.key + '.hint'),
+          disabled: added,
+          onPick: () => {
+            const firstNew = char.sections.length;
+            g.sections.filter(s => !has.has(s.prompt)).forEach(s => {
+              const sec = { id: Date.now() + Math.random(), type: s.type, title: t('char.prompt.' + s.prompt + '.title'), prompt: s.prompt };
+              if (s.type === 'list') sec.items = ['']; else sec.content = '';
+              char.sections.push(sec);
+            });
+            saveProject();
+            renderCharSections(char, sectionsEl);
+            const target = sectionsEl.querySelector(`.char-section[data-si="${firstNew}"] .char-section-text, .char-section[data-si="${firstNew}"] .char-list-input`);
+            if (target) target.focus();
+          },
+        };
+      }));
     });
 
     card.querySelector('.char-delete').addEventListener('click', async () => {
@@ -9901,7 +10180,30 @@ const tlGrid = document.getElementById('tl-grid');
 const tlWrap = document.getElementById('tl-wrap');
 const TL_PALETTE = ['#c8a2ff', '#ffd479', '#7ee0a0', '#7ec8ff', '#ff9eb1'];
 
+// Segmented view switch (two or more buttons). views: [[value, labelKey]].
+function renderSegTabs(host, views, current, onPick) {
+  if (!host) return;
+  host.innerHTML = views.map(([v, k]) =>
+    `<button class="seg-tab${v === current ? ' on' : ''}" role="tab" aria-selected="${v === current}" data-v="${v}">${t(k)}</button>`).join('');
+  host.querySelectorAll('.seg-tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.v !== current) onPick(b.dataset.v); }));
+}
+
 function renderTimeline() {
+  const view = uiPrefs.tlView === 'chapters' ? 'chapters' : 'strands';
+  renderSegTabs(document.getElementById('tl-view-tabs'),
+    [['strands', 'timeline.view.strands'], ['chapters', 'timeline.view.chapters']], view, v => {
+      uiPrefs.tlView = v;
+      saveUiPrefs();
+      renderTimeline();
+    });
+  const legend = document.getElementById('tl-legend');
+  if (legend) {
+    legend.hidden = view !== 'chapters' || !writing.chapters.length;
+    legend.textContent = t('timeline.ch.legend').replace('{n}', PROMISE_QUIET);
+  }
+  tlWrap.classList.toggle('tlc-mode', view === 'chapters');
+  if (view === 'chapters') { renderTimelineChapters(); return; }
+
   tlGrid.innerHTML = '';
   const cols = timeline.columns;
   const ncols = cols.length;
@@ -10235,18 +10537,37 @@ function plotMoveNote(id, catId, beforeId) {
 function renderPlotNotes() {
   const page = document.getElementById('page-plot');
   if (!page) return;
+  const view = uiPrefs.plotView === 'promises' ? 'promises' : 'board';
+  const tabs = host => renderSegTabs(host, [['board', 'promise.tab.board'], ['promises', 'promise.tab.list']], view, v => {
+    uiPrefs.plotView = v;
+    saveUiPrefs();
+    renderPlotNotes();
+  });
+  if (view === 'promises') {
+    page.innerHTML = `
+      <div class="page-header">
+        <h1>${t('nav.plot')}</h1>
+        <div class="seg-tabs" role="tablist"></div>
+      </div>
+      <div class="pr-view"></div>`;
+    tabs(page.querySelector('.seg-tabs'));
+    renderPromisesView(page.querySelector('.pr-view'));
+    return;
+  }
   page.innerHTML = `
     <div class="page-header">
       <div>
         <h1>${t('nav.plot')}</h1>
         <p class="plot-intro">${t('plot.intro')}</p>
       </div>
+      <div class="seg-tabs" role="tablist"></div>
       <div class="plot-toolbar">
         <label class="plot-hide-done"><input type="checkbox" id="plot-hide-done" ${plotHideDone ? 'checked' : ''}> ${t('plot.hide.done')}</label>
         <button class="btn-primary" id="plot-add-cat">${t('plot.cat.add')}</button>
       </div>
     </div>
     <div class="plot-board" id="plot-board"></div>`;
+  tabs(page.querySelector('.seg-tabs'));
 
   page.querySelector('#plot-hide-done').addEventListener('change', e => {
     plotHideDone = e.target.checked;
@@ -10477,6 +10798,268 @@ function renderPlotCard(note) {
 }
 
 // ══════════════════════════════════
+// ── PROMISES (promise → progress → payoff) ──
+// ══════════════════════════════════
+// Every mystery, romance or quest a story opens is a promise to the reader.
+// Each promise marks manuscript chapters as setup, progress or payoff; a long
+// unmarked stretch means the thread has gone quiet. Edited in two places that
+// share this data: the list in Plot Notes and the Timeline's chapter view.
+const PROMISE_TYPES = ['mystery', 'romance', 'quest', 'conflict', 'change', 'other'];
+const PROMISE_TYPE_COLORS = { mystery: 'var(--c-purple)', romance: 'var(--c-rose)', quest: 'var(--c-amber)',
+  conflict: 'var(--c-terracotta)', change: 'var(--c-teal)', other: 'var(--c-blue)' };
+const PROMISE_KINDS = ['setup', 'progress', 'payoff'];
+const PROMISE_SYMBOLS = { setup: '◆', progress: '●', payoff: '★' };
+const PROMISE_QUIET = 3; // this many unmarked chapters in a row = "gone quiet"
+
+function promisesFromData(d) {
+  if (!Array.isArray(d)) return [];
+  return d.filter(p => p && typeof p === 'object').map(p => {
+    const marks = {};
+    if (p.marks && typeof p.marks === 'object' && !Array.isArray(p.marks)) {
+      for (const [chId, kind] of Object.entries(p.marks)) if (PROMISE_KINDS.includes(kind)) marks[chId] = kind;
+    }
+    return {
+      id: typeof p.id === 'string' ? p.id : 'pr-' + ideaGenId(),
+      title: typeof p.title === 'string' ? p.title : '',
+      type: PROMISE_TYPES.includes(p.type) ? p.type : 'other',
+      marks,
+    };
+  });
+}
+
+function newPromise() {
+  const p = { id: 'pr-' + ideaGenId(), title: '', type: 'mystery', marks: {} };
+  promises.push(p);
+  return p;
+}
+
+function promiseColor(p) { return PROMISE_TYPE_COLORS[p.type] || PROMISE_TYPE_COLORS.other; }
+
+function chapterShortLabel(i) { return t('promise.chapter.label').replace('{n}', i + 1); }
+function chapterTitleText(ch) { return textIn(ch, 'title') || ch.title || t('writing.untitled'); }
+
+// The kind of mark a promise has in a chapter (ignores marks of deleted chapters).
+function promiseMark(p, ch) { return p.marks[ch.id] || null; }
+
+// Quiet stretches: runs of PROMISE_QUIET+ unmarked chapters after the first
+// mark and before the last payoff (or, while unpaid, up to the manuscript's end).
+function promiseGaps(p, chapters = writing.chapters) {
+  const marked = [];
+  chapters.forEach((ch, i) => { if (promiseMark(p, ch)) marked.push(i); });
+  const quiet = new Map(); // chapter index → the gap it belongs to
+  let longest = null;
+  if (!marked.length) return { quiet, longest };
+  const payoffs = marked.filter(i => promiseMark(p, chapters[i]) === 'payoff');
+  const end = payoffs.length ? Math.max(...payoffs) : chapters.length;
+  const stops = marked.filter(i => i <= end);
+  if (!payoffs.length) stops.push(chapters.length);
+  for (let k = 1; k < stops.length; k++) {
+    const a = stops[k - 1], b = stops[k], len = b - a - 1;
+    if (len < PROMISE_QUIET) continue;
+    const gap = { len, from: a + 1, to: b - 1 };
+    for (let i = a + 1; i < b; i++) quiet.set(i, gap);
+    if (!longest || len > longest.len) longest = gap;
+  }
+  return { quiet, longest };
+}
+
+function promiseStatus(p) {
+  const kinds = writing.chapters.map(ch => promiseMark(p, ch)).filter(Boolean);
+  if (!kinds.length) return 'unplaced';
+  return kinds.includes('payoff') ? 'paid' : 'open';
+}
+
+function promiseQuietText(gap) {
+  return t('promise.quiet').replace('{n}', gap.len)
+    .replace('{from}', chapterShortLabel(gap.from)).replace('{to}', chapterShortLabel(gap.to));
+}
+
+// Plot Notes → "Promises" tab: one card per promise with its three stages.
+function renderPromisesView(host) {
+  const chapters = writing.chapters;
+  host.innerHTML = `
+    <div class="pr-head">
+      <p class="pr-intro">${t('promise.intro')}</p>
+      <div class="pr-head-actions">
+        <button class="ip-tool-btn" id="pr-to-timeline">${t('promise.to.timeline')}</button>
+        <button class="btn-primary" id="pr-add">${t('promise.add')}</button>
+      </div>
+    </div>
+    ${chapters.length ? '' : `<p class="pr-note">${t('promise.no.chapters')}</p>`}
+    ${promises.length ? '' : `<div class="empty-state">${t('promise.empty')}</div>`}
+    <div class="pr-list"></div>`;
+
+  host.querySelector('#pr-add').addEventListener('click', () => {
+    const p = newPromise();
+    saveProject();
+    renderPromisesView(host);
+    const inp = host.querySelector(`.pr-card[data-id="${p.id}"] .pr-title`);
+    if (inp) inp.focus();
+  });
+  host.querySelector('#pr-to-timeline').addEventListener('click', () => {
+    uiPrefs.tlView = 'chapters';
+    saveUiPrefs();
+    switchPage('timeline');
+  });
+
+  const list = host.querySelector('.pr-list');
+  promises.forEach(p => list.appendChild(renderPromiseCard(p, host)));
+}
+
+function renderPromiseCard(p, host) {
+  const chapters = writing.chapters;
+  const card = document.createElement('div');
+  card.className = 'pr-card';
+  card.dataset.id = p.id;
+  card.style.setProperty('--pr-color', promiseColor(p));
+  const status = promiseStatus(p);
+  const { longest } = promiseGaps(p);
+  card.innerHTML = `
+    <div class="pr-card-head">
+      <span class="pr-dot" aria-hidden="true"></span>
+      <input class="pr-title" value="${ideaEsc(p.title)}" placeholder="${t('promise.title.placeholder')}" aria-label="${t('promise.title.placeholder')}">
+      <select class="pr-type" aria-label="${t('promise.type.label')}">
+        ${PROMISE_TYPES.map(ty => `<option value="${ty}"${p.type === ty ? ' selected' : ''}>${t('promise.type.' + ty)}</option>`).join('')}
+      </select>
+      <button class="tree-icon-btn del pr-del" title="${t('promise.delete')}" aria-label="${t('promise.delete')}">&times;</button>
+    </div>
+    <div class="pr-stages">
+      ${PROMISE_KINDS.map(kind => `
+        <div class="pr-stage" data-kind="${kind}">
+          <div class="pr-stage-label"><span class="pr-sym">${PROMISE_SYMBOLS[kind]}</span> ${t('promise.kind.' + kind)}</div>
+          <div class="pr-chips">${chapters.map((ch, i) => promiseMark(p, ch) === kind
+            ? `<span class="pr-chip" title="${ideaEsc(chapterTitleText(ch))}">${chapterShortLabel(i)}<button class="pr-chip-rm" data-ch="${ch.id}" title="${t('promise.remove.chapter')}" aria-label="${t('promise.remove.chapter')}">&times;</button></span>`
+            : '').join('')}</div>
+          ${chapters.length ? `<select class="pr-add-ch" aria-label="${t('promise.add.chapter')}">
+            <option value="">${t('promise.add.chapter')}</option>
+            ${chapters.map((ch, i) => promiseMark(p, ch) === kind ? '' : `<option value="${ch.id}">${chapterShortLabel(i)} · ${ideaEsc(chapterTitleText(ch))}</option>`).join('')}
+          </select>` : ''}
+        </div>`).join('')}
+    </div>
+    <div class="pr-status">
+      <span class="pr-badge pr-badge-${status}">${t('promise.status.' + status)}</span>
+      ${longest ? `<span class="pr-quiet">&#9888; ${promiseQuietText(longest)}</span>` : ''}
+    </div>`;
+
+  card.querySelector('.pr-title').addEventListener('input', e => { p.title = e.target.value; saveProjectDebounced(); });
+  card.querySelector('.pr-type').addEventListener('change', e => {
+    p.type = e.target.value;
+    card.style.setProperty('--pr-color', promiseColor(p));
+    saveProject();
+  });
+  card.querySelector('.pr-del').addEventListener('click', () => {
+    if ((p.title.trim() || Object.keys(p.marks).length) && !confirm(t('promise.delete.confirm'))) return;
+    promises = promises.filter(x => x !== p);
+    saveProject();
+    renderPromisesView(host);
+  });
+  card.querySelectorAll('.pr-add-ch').forEach(sel => sel.addEventListener('change', () => {
+    if (!sel.value) return;
+    p.marks[sel.value] = sel.closest('.pr-stage').dataset.kind;
+    saveProject();
+    card.replaceWith(renderPromiseCard(p, host));
+  }));
+  card.querySelectorAll('.pr-chip-rm').forEach(btn => btn.addEventListener('click', () => {
+    delete p.marks[btn.dataset.ch];
+    saveProject();
+    card.replaceWith(renderPromiseCard(p, host));
+  }));
+  return card;
+}
+
+// Timeline → "Chapters & promises": manuscript chapters as columns, a POV row,
+// then one row per promise. Clicking a cell cycles progress → setup → payoff → none.
+function renderTimelineChapters() {
+  const chapters = writing.chapters;
+  tlGrid.innerHTML = '';
+  if (!chapters.length) {
+    tlGrid.style.gridTemplateColumns = '1fr';
+    tlGrid.innerHTML = `<div class="tlc-empty">${t('timeline.ch.empty')}</div>`;
+    return;
+  }
+  tlGrid.style.gridTemplateColumns = `180px repeat(${chapters.length}, minmax(96px, 130px))`;
+  const add = el => { tlGrid.appendChild(el); return el; };
+  const div = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
+
+  // Header: chapter numbers + titles (click opens the chapter's first scene).
+  add(div('tlc-corner'));
+  chapters.forEach((ch, i) => {
+    const head = add(div('tlc-chhead'));
+    const btn = document.createElement('button');
+    btn.className = 'tlc-chbtn';
+    btn.title = t('timeline.ch.open') + ': ' + chapterTitleText(ch);
+    btn.innerHTML = `<span class="tlc-chnum">${chapterShortLabel(i)}</span><span class="tlc-chtitle">${ideaEsc(chapterTitleText(ch))}</span>`;
+    btn.addEventListener('click', () => {
+      const first = (ch.scenes || [])[0];
+      switchPage('writing');
+      if (first) selectScene(ch.id, first.id);
+    });
+    head.appendChild(btn);
+  });
+
+  // POV row: an explicit chapter POV wins; otherwise the scenes' POVs.
+  add(div('tlc-rowlabel tlc-povlabel', `<span>${t('scene.meta.pov')}</span>`));
+  const charColor = c => PLOT_COLORS[Math.max(0, characters.indexOf(c)) % PLOT_COLORS.length];
+  chapters.forEach(ch => {
+    const explicit = ch.pov != null ? characters.find(c => c.id === ch.pov) : null;
+    const fromScenes = explicit ? [] : [...new Set((ch.scenes || []).map(s => s.pov))]
+      .map(id => characters.find(c => c.id === id)).filter(Boolean);
+    const cell = add(div('tlc-cell tlc-pov' + (explicit || fromScenes.length ? '' : ' empty')));
+    cell.title = explicit ? t('timeline.ch.pov.set') : fromScenes.length ? t('timeline.ch.pov.fromScenes') : t('timeline.ch.pov.set');
+    const shown = explicit ? [explicit] : fromScenes;
+    cell.innerHTML = shown.length
+      ? shown.map(c => `<span class="tlc-pov-chip${explicit ? ' explicit' : ''}" style="--pov:${charColor(c)}">${ideaEsc(c.name || t('writing.untitled'))}${explicit ? `<span class="tlc-pov-clear" title="${t('scene.meta.clear')}">&times;</span>` : ''}</span>`).join('')
+      : '<span class="tlc-plus">+</span>';
+    cell.addEventListener('click', e => {
+      if (e.target.closest('.tlc-pov-clear')) {
+        delete ch.pov;
+        saveProject();
+        renderTimeline();
+        return;
+      }
+      openRefPicker(ref => { ch.pov = ref.id; saveProject(); renderTimeline(); },
+        { types: ['char'], titleKey: 'timeline.ch.pov.pick' });
+    });
+  });
+
+  // One row per promise.
+  promises.forEach(p => {
+    const label = add(div('tlc-rowlabel'));
+    label.style.setProperty('--pr-color', promiseColor(p));
+    label.innerHTML = `<span class="pr-dot" title="${t('promise.type.' + p.type)}"></span>
+      <input class="tlc-prtitle" value="${ideaEsc(p.title)}" placeholder="${t('promise.untitled')}" aria-label="${t('promise.title.placeholder')}">`;
+    label.querySelector('.tlc-prtitle').addEventListener('input', e => { p.title = e.target.value; saveProjectDebounced(); });
+    const { quiet, longest } = promiseGaps(p);
+    if (longest) label.title = promiseQuietText(longest);
+    chapters.forEach((ch, i) => {
+      const kind = promiseMark(p, ch);
+      const cell = add(document.createElement('button'));
+      cell.className = 'tlc-cell tlc-mark' + (kind ? ' ' + kind : '') + (quiet.has(i) ? ' quiet' : '');
+      cell.style.setProperty('--pr-color', promiseColor(p));
+      cell.textContent = kind ? PROMISE_SYMBOLS[kind] : '';
+      cell.title = kind ? t('promise.kind.' + kind) : (quiet.has(i) ? promiseQuietText(quiet.get(i)) : t('timeline.ch.cell.empty'));
+      cell.addEventListener('click', () => {
+        const next = { '': 'progress', progress: 'setup', setup: 'payoff', payoff: '' }[kind || ''];
+        if (next) p.marks[ch.id] = next; else delete p.marks[ch.id];
+        saveProject();
+        renderTimeline();
+      });
+    });
+  });
+
+  // Footer: add a promise right here.
+  const addCell = add(div('tlc-addrow'));
+  addCell.innerHTML = `<button class="tlc-add-btn">${t('promise.add')}</button>`;
+  addCell.querySelector('button').addEventListener('click', () => {
+    newPromise();
+    saveProject();
+    renderTimeline();
+    const inputs = tlGrid.querySelectorAll('.tlc-prtitle');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+}
+
+// ══════════════════════════════════
 // ── PROJECT SAVE / LOAD ──
 // ══════════════════════════════════
 const projectTitle = document.getElementById('proj-title');
@@ -10593,6 +11176,7 @@ function applyProjectData(data) {
     if (!ch.notes) delete ch.notes;
     if (!validTarget(ch.target)) delete ch.target;
     if (!PALETTE_KEYS.includes(ch.color)) delete ch.color;
+    if (typeof ch.pov !== 'number') delete ch.pov; // optional chapter POV (timeline chapter view)
     ch.scenes.forEach(sc => { if (!validTarget(sc.target)) delete sc.target; });
   });
   // Select first available scene, if any
@@ -10609,6 +11193,7 @@ function applyProjectData(data) {
     ? { notes: data.brainstorm.notes, links: data.brainstorm.links || [] }
     : { notes: [], links: [] };
   plotNotes = plotNotesFromData(data.plotNotes);
+  promises = promisesFromData(data.promises);
   timeline = data.timeline && Array.isArray(data.timeline.rows)
     ? { columns: data.timeline.columns || [], rows: data.timeline.rows }
     : { columns: [], rows: [] };
@@ -10764,40 +11349,13 @@ document.getElementById('btn-new-project').addEventListener('click', () => {
     if (typeof flushEditor === 'function') flushEditor();
     takeSnapshot(); // the project being replaced stays restorable
 
-    beats = [];
-    characters = [];
-    moodImages = [];
-    projectBlurb = '';
-    writing = { chapters: [] };
-    brainstorm = { notes: [], links: [] };
-    timeline = { columns: [], rows: [] };
-    inspiration = [];
-    todos = [];
-    writingGoal = 0;
-    wordHistory = [];
-    sprints = [];
-    selectedStructure = null;
-    worldbuilding = { entries: [], customCategories: [], hiddenBuiltins: [] };
-    ideaMap = { nodes: [] };
-    redThread = redThreadDefault();
-    ideaWorkshops = { develop: ideaWorkshopDefault('develop'), char: ideaWorkshopDefault('char') };
-    wbFilter = 'Alle';
-    structureSelect.value = '';
+    // An empty project through the regular loader: every field falls back to
+    // its default there, so nothing (plot notes, theme, cover, settings, or any
+    // field added later) can carry over from the project being replaced.
     setCurrentProjectName(null);
-    activeChapterId = null;
-    activeSceneId = null;
-
-    document.getElementById('project-blurb').value = '';
+    applyProjectData({});
     updateProjectLabel();
-    renderBeats();
-    renderCharacters();
-    renderMoodboard();
-    renderChapterTree();
-    renderEditor();
-    renderBrainstorm();
-    renderTimeline();
-    renderInspiration();
-    renderTodos();
+    renderPageHooks(activePageName()); // pages the loader doesn't redraw (theme, stats…)
 
     saveProject();
     closeModal();
